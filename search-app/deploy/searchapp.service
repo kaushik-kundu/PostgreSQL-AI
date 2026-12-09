@@ -1,0 +1,23 @@
+# Copyright © 2025, 2026 Oracle and/or its affiliates.
+# Licensed under the Universal Permissive License v 1.0 as shown at https://oss.oracle.com/licenses/upl/
+
+[Unit]
+Description=LiveLabs PostgreSQL search app
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/searchapp/searchapp.env
+
+[Service]
+User=searchapp
+Group=searchapp
+WorkingDirectory=/opt/search-app
+EnvironmentFile=/etc/searchapp/searchapp.env
+StateDirectory=searchapp
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/bin/bash /opt/search-app/deploy/run-vm.sh
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=multi-user.target

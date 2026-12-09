@@ -8,18 +8,19 @@ from typing import Mapping, Optional
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-# Load environment variables from a .env file if present so `uv run searchapp` works without exporting vars
-try:
-    from dotenv import load_dotenv, find_dotenv  # type: ignore
+# Local runs can use .env. The VM service receives its configuration from systemd.
+if os.getenv("SEARCHAPP_LOAD_DOTENV", "1") != "0":
+    try:
+        from dotenv import load_dotenv, find_dotenv  # type: ignore
 
-    _DOTENV_PATH = Path(__file__).resolve().parent.parent / ".env"
-    if _DOTENV_PATH.exists():
-        load_dotenv(str(_DOTENV_PATH), override=False)
-    else:
-        load_dotenv(find_dotenv(), override=False)
-except Exception:
-    # dotenv is optional; environment can still be provided by the shell or process manager
-    pass
+        _DOTENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+        if _DOTENV_PATH.exists():
+            load_dotenv(str(_DOTENV_PATH), override=False)
+        else:
+            load_dotenv(find_dotenv(), override=False)
+    except Exception:
+        # dotenv is optional; the process environment still applies.
+        pass
 
 
 def _resolve_storage_paths(
@@ -229,7 +230,8 @@ class Settings:
     oci_compartment_id: Optional[str] = os.getenv("OCI_COMPARTMENT_OCID")
     oci_genai_endpoint: Optional[str] = os.getenv("OCI_GENAI_ENDPOINT")
     oci_genai_model_id: Optional[str] = os.getenv("OCI_GENAI_MODEL_ID")
-    # Auth via config file or API key envs
+    oci_auth_mode: str = os.getenv("OCI_AUTH_MODE", "api_key").strip().lower()
+    # The api_key mode accepts a config file or individual API key settings.
     oci_config_file: Optional[str] = os.getenv("OCI_CONFIG_FILE")
     oci_config_profile: str = os.getenv("OCI_CONFIG_PROFILE", "DEFAULT")
     oci_tenancy_ocid: Optional[str] = os.getenv("OCI_TENANCY_OCID")

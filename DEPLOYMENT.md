@@ -104,6 +104,47 @@ Ollama is bound to loopback, so port 11434 requires no firewall rule. Port 8000 
 automated: restrict it using the host/cloud firewall or reverse proxy appropriate to the deployment. OCR requires
 the native Tesseract executable and is unavailable when that optional host tool is absent.
 
+### Private VM acceptance test (LiveLabs image)
+
+Use the laptop workflow above with `OCI_AUTH_MODE=api_key` and your existing local OCI config.
+On OCI Compute, use `OCI_AUTH_MODE=instance_principal`. The VM needs the approved
+inference grant and connectivity to OCI authentication and GenAI. The VM mode uses
+the instance signer even if a user OCI config exists.
+
+Install the checked-out `search-app` and its Linux virtual environment at
+`/opt/search-app` on the VM. Create the unprivileged `searchapp` service account and
+make the app, virtual environment (including its Python interpreter), and cached
+models readable to that account. Populate the cache at `MODEL_CACHE_DIR` before
+testing with public egress restricted. Install the files below as root:
+
+```bash
+install -d -m 0755 /etc/searchapp
+install -m 0600 /opt/search-app/deploy/searchapp.env.example /etc/searchapp/searchapp.env
+install -m 0644 /opt/search-app/deploy/searchapp.service /etc/systemd/system/searchapp.service
+```
+
+On the test VM, fill in `/etc/searchapp/searchapp.env` with the direct private
+PostgreSQL endpoint, database credentials, GenAI compartment and model, and
+fresh `BASIC_AUTH_PASSWORD` and `SECRET_KEY` values. Place the test DB's CA at
+`/etc/searchapp/postgres-ca.pem` with read access for the service account.
+The environment file stays root-owned and mode 0600. Keep it out of the image
+and remove the test CA and service state before capture. Use `LLM_PROVIDER=none`
+for a database-only smoke test while VM inference access is being set up.
+
+Stop any manually started app listening on port 8000 before enabling the service:
+
+```bash
+systemctl daemon-reload
+systemctl enable --now searchapp.service
+journalctl -u searchapp.service -n 50 --no-pager
+curl -fsS http://127.0.0.1:8000/api/ready
+```
+
+Open `http://127.0.0.1:8000` in the browser inside noVNC. Reboot, check that the
+service starts, then upload, search, and ask a question with OCI GenAI enabled.
+This manual configuration is for the private VM test. The green-button
+Terraform and Vault handoff will supply reservation settings at launch.
+
 ## 3) Image Model Requirements (VM Host)
 
 If you want image captioning + embeddings:

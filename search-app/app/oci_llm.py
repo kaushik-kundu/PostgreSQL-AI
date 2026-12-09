@@ -20,8 +20,23 @@ def _build_oci_clients():
         logger.error("OCI SDK not available: %s", e)
         return None, None
 
-    config = None
-    signer = None
+    if settings.oci_auth_mode == "instance_principal":
+        try:
+            signer = oci.auth.signers.InstancePrincipalsSecurityTokenSigner()
+            region = settings.oci_region or signer.region
+            client = GenerativeAiInferenceClient(
+                config={"region": region}, signer=signer,
+                service_endpoint=settings.oci_genai_endpoint,
+            )
+            logger.info("OCI client initialized via instance principal (region=%s)", region)
+            return client, signer
+        except Exception:
+            logger.exception("Failed to initialize the OCI instance principal")
+            return None, None
+
+    if settings.oci_auth_mode != "api_key":
+        logger.error("Unsupported OCI_AUTH_MODE. Set it to api_key or instance_principal.")
+        return None, None
 
     # Config-file auth
     if settings.oci_config_file:
