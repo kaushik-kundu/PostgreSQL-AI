@@ -8,7 +8,6 @@ cd "$(dirname "$0")/.."
 : "${DB_HOST:?Set the private PostgreSQL endpoint FQDN}"
 : "${DB_NAME:?Set the PostgreSQL database name}"
 : "${DB_USER:?Set the PostgreSQL login}"
-: "${DB_PASSWORD:?Supply the PostgreSQL login password}"
 : "${DB_SSLROOTCERT:?Set the path to the PostgreSQL CA certificate}"
 : "${BASIC_AUTH_PASSWORD:?Set a unique fallback password}"
 : "${SECRET_KEY:?Set a unique app session key}"
@@ -35,4 +34,10 @@ if [[ "$LLM_PROVIDER" == "oci" ]]; then
   : "${OCI_GENAI_MODEL_ID:?Set the approved GenAI model ID}"
 fi
 
-exec .venv/bin/python -m app
+if [[ -n "${DB_PASSWORD:-}" ]]; then
+  exec .venv/bin/python -m app
+fi
+
+: "${DB_PASSWORD_SECRET_OCID:?Supply DB_PASSWORD or the app-login Vault secret OCID}"
+: "${DB_PASSWORD_SECRET_VERSION:?Set the version of the app-login Vault secret}"
+exec .venv/bin/python -m app.vault_start
