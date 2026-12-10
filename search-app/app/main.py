@@ -30,7 +30,7 @@ from .object_storage import default_object_bucket, get_object_store, resolve_obj
 from .search import semantic_search, fulltext_search, hybrid_search, rag, image_search
 from .embeddings import get_model, embed_texts
 from .session import get_current_user, sign_session, set_session_cookie_headers, clear_session_cookie_headers, generate_session_id
-from .users import create_user, authenticate_user, list_spaces, get_default_space_id, create_space, set_default_space, get_user_by_id
+from .users import create_user, authenticate_user, list_spaces, get_default_space_id, create_space, set_default_space, get_user_by_id, ensure_workshop_user
 from .vision_embeddings import embed_image_paths, embed_image_texts, VisionModelUnavailable
 from .llm import chat as llm_chat
 from .deep_research import start_conversation as dr_start, ask as dr_ask
@@ -63,7 +63,7 @@ app = FastAPI(title="Enterprise Search App", version="0.2.0")
 # Protect API with session or basic auth; UI root is public (renders login when unauthenticated)
 app.add_middleware(SessionOrBasicAuthMiddleware, protect_paths=("/api", "/docs", "/openapi.json", "/redoc"))
 
-if settings.allow_cors:
+if settings.allow_cors and not settings.livelabs_desktop_session:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -81,6 +81,8 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 def on_startup():
     ensure_dirs()
     init_db_with_retry()
+    if settings.livelabs_desktop_session:
+        app.state.workshop_user = ensure_workshop_user()
     _migrate_object_metadata()
     # Preload embeddings model to avoid first-search latency
     try:
@@ -99,9 +101,15 @@ def on_shutdown():
 # UI route (minimalist, responsive search app)
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
+    headers = {}
+    if settings.livelabs_desktop_session:
+        headers["Cache-Control"] = "no-store"
+        if not await get_current_user(request):
+            headers.update(_start_user_session(request, request.app.state.workshop_user))
     return templates.TemplateResponse(
         request=request,
         name="index.html",
+        headers=headers,
         context={
             "upload_max_mb": settings.max_upload_size_mb,
             "upload_max_files": settings.max_files_per_space,
@@ -1213,17 +1221,9 @@ async def api_register(request: Request, payload: Dict[str, Any]):
         return JSONResponse(status_code=400, content={"error": msg})
 
 
-@app.post("/api/login")
-async def api_login(request: Request, payload: Dict[str, Any]):
-    email = (payload.get("email") or "").strip().lower()
-    password = payload.get("password") or ""
-    if not email or not password:
-        return JSONResponse(status_code=400, content={"error": "email and password required"})
-    u = authenticate_user(email, password)
-    if not u:
-        return JSONResponse(status_code=401, content={"error": "invalid credentials"})
+def _start_user_session(request: Request, u: dict) -> dict[str, str]:
     session_id = generate_session_id()
-    token = sign_session({"user_id": u["id"], "email": email, "role": u.get("role") or "user", "sid": session_id})
+    token = sign_session({"user_id": u["id"], "email": u["email"], "role": u.get("role") or "user", "sid": session_id})
     headers = set_session_cookie_headers(token)
     default_space_id = get_default_space_id(u["id"])
     if default_space_id is None:
@@ -1243,6 +1243,19 @@ async def api_login(request: Request, payload: Dict[str, Any]):
         session_seq=session_seq,
         current_name=current_name,
     )
+    return headers
+
+
+@app.post("/api/login")
+async def api_login(request: Request, payload: Dict[str, Any]):
+    email = (payload.get("email") or "").strip().lower()
+    password = payload.get("password") or ""
+    if not email or not password:
+        return JSONResponse(status_code=400, content={"error": "email and password required"})
+    u = authenticate_user(email, password)
+    if not u:
+        return JSONResponse(status_code=401, content={"error": "invalid credentials"})
+    headers = _start_user_session(request, u)
     spaces = list_spaces(u["id"]) or []
     return JSONResponse(
         status_code=200,
@@ -3051,7 +3064,14 @@ def get_current_user_sync(request: Request) -> Optional[dict]:
 
 
 def main():
-    uvicorn.run("app.main:app", host=settings.host, port=settings.port, workers=settings.workers, reload=False)
+    uvicorn.run(
+        "app.main:app",
+        host=settings.host,
+        port=settings.port,
+        workers=settings.workers,
+        reload=False,
+        proxy_headers=not settings.livelabs_desktop_session,
+    )
 
 
 def _migrate_object_metadata() -> None:

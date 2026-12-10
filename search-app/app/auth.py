@@ -19,6 +19,16 @@ class SessionOrBasicAuthMiddleware(BaseHTTPMiddleware):
         self.protect_paths = protect_paths
 
     async def dispatch(self, request: Request, call_next: Callable):
+        if settings.livelabs_desktop_session:
+            # Only the browser on the reservation VM should reach this app.
+            if (
+                not request.client
+                or request.client.host != "127.0.0.1"
+                or request.headers.get("host") != f"127.0.0.1:{settings.port}"
+                or request.headers.get("sec-fetch-site") not in (None, "none", "same-origin")
+                or any(header == "forwarded" or header.startswith("x-forwarded-") for header in request.headers)
+            ):
+                return Response(status_code=403)
         path = request.url.path or "/"
         public = {"/api/health", "/api/ready", "/api/login", "/api/register", "/api/llm-config", "/api/llm-test", "/api/llm-debug"}
         if any(path.startswith(prefix) for prefix in self.protect_paths):
@@ -28,6 +38,8 @@ class SessionOrBasicAuthMiddleware(BaseHTTPMiddleware):
             tok = request.cookies.get(settings.session_cookie_name)
             if tok and verify_session(tok):
                 return await call_next(request)
+            if settings.livelabs_desktop_session:
+                return Response(status_code=401, content="Open the workshop app to start a session.")
             # 2) Basic auth fallback
             auth = request.headers.get("Authorization")
             if auth and auth.startswith("Basic "):

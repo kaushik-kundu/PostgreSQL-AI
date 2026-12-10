@@ -9,7 +9,11 @@ cd "$(dirname "$0")/.."
 : "${DB_NAME:?Set the PostgreSQL database name}"
 : "${DB_USER:?Set the PostgreSQL login}"
 : "${DB_SSLROOTCERT:?Set the path to the PostgreSQL CA certificate}"
-: "${BASIC_AUTH_PASSWORD:?Set a unique fallback password}"
+case "${LIVELABS_DESKTOP_SESSION:-0}" in
+  1) ;;
+  0) : "${BASIC_AUTH_PASSWORD:?Set a unique fallback password}" ;;
+  *) echo "LIVELABS_DESKTOP_SESSION must be 0 or 1 for the VM service." >&2; exit 1 ;;
+esac
 : "${SECRET_KEY:?Set a unique app session key}"
 
 if [[ ! -r "$DB_SSLROOTCERT" ]]; then

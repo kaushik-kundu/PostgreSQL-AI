@@ -93,6 +93,44 @@ def create_user(email: str, password: str) -> dict:
     return {"id": uid, "email": email, "role": "user"}
 
 
+def ensure_workshop_user() -> dict:
+    email = "livelabs-workshop@session.invalid"
+    # This account can receive a signed desktop session but has no usable password.
+    password_hash = "!livelabs-desktop-session"
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO users (email, password_hash, role_id)
+                VALUES (%s, %s, (SELECT id FROM roles WHERE name = 'user'))
+                ON CONFLICT (email) DO NOTHING
+                """,
+                (email, password_hash),
+            )
+            cur.execute(
+                """
+                SELECT u.id, u.password_hash, r.name
+                FROM users u JOIN roles r ON r.id = u.role_id
+                WHERE u.email = %s
+                FOR UPDATE OF u
+                """,
+                (email,),
+            )
+            row = cur.fetchone()
+            if not row or row[1:] != (password_hash, "user"):
+                raise RuntimeError("The reserved LiveLabs workshop account conflicts with an existing user.")
+            user_id = int(row[0])
+            cur.execute(
+                """
+                INSERT INTO spaces (user_id, name, is_default)
+                SELECT %s, 'My Space', TRUE
+                WHERE NOT EXISTS (SELECT 1 FROM spaces WHERE user_id = %s AND is_default)
+                """,
+                (user_id, user_id),
+            )
+    return {"id": user_id, "email": email, "role": "user"}
+
+
 def authenticate_user(email: str, password: str) -> Optional[dict]:
     u = get_user_by_email(email)
     if not u:

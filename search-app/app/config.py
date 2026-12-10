@@ -194,6 +194,7 @@ class Settings:
 
     # Security
     allow_cors: bool = _get_bool("ALLOW_CORS", True)
+    livelabs_desktop_session: bool = _get_bool("LIVELABS_DESKTOP_SESSION")
     basic_auth_user: str = os.getenv("BASIC_AUTH_USER", "admin")
     basic_auth_password: str = os.getenv("BASIC_AUTH_PASSWORD", "changeme")
 
@@ -323,3 +324,5 @@ def build_database_url(s: Settings) -> str:
 
 
 settings = Settings()
+if settings.livelabs_desktop_session and (settings.host != "127.0.0.1" or settings.workers != 1):
+    raise ValueError("LIVELABS_DESKTOP_SESSION requires HOST=127.0.0.1 and WORKERS=1.")
