@@ -47,6 +47,10 @@
     </section>
 
     <!-- Account -->
+    <p id="workshopSessionError" role="status" hidden>
+      Couldn’t open the workshop session. <a href="/">Reload the page to try again.</a>
+    </p>
+
     <section class="card card--wide" id="accountSection" hidden>
       <h2>Account</h2>
       <div id="authPanel" class="row wrap">
@@ -83,7 +87,7 @@
           <input id="newSpaceName" placeholder="New space" />
           <button id="createSpaceBtn">Create</button>
         </div>
-        <button id="logoutBtn" class="primary">Logout</button>
+        <button id="logoutBtn" class="primary"{% if livelabs_desktop_session %} hidden{% endif %}>Logout</button>
       </div>
       <div id="searchHistoryPanel" class="history-panel" hidden>
         <div class="card-header collapsible" id="historyToggle" role="button" tabindex="0" aria-expanded="false">
@@ -551,6 +555,7 @@
   <div id="toast" class="toast" hidden></div>
 
   <script>
+    const workshopDesktopSession = {{ livelabs_desktop_session | tojson }};
     const uploadConfig = (() => {
       const rawExts = "{{ (upload_allowed_exts or '').replace('\"', '\\\"') }}";
       const list = rawExts
@@ -3032,6 +3037,7 @@
 
     function renderAccount() {
       const authPanel = document.getElementById('authPanel');
+      document.getElementById('workshopSessionError').hidden = !workshopDesktopSession || Boolean(state.user);
       const accountPanel = document.getElementById('accountPanel');
       const accountSection = document.getElementById('accountSection');
       const historyPanel = document.getElementById('searchHistoryPanel');
@@ -3054,7 +3060,7 @@
         resetMobilePanels();
         applyResponsiveRenderMode({ enforceTop: true });
       } else {
-        authPanel.hidden = false;
+        authPanel.hidden = workshopDesktopSession;
         accountPanel.hidden = true;
         if (historyPanel) historyPanel.hidden = true;
         if (accountSection) accountSection.hidden = true;

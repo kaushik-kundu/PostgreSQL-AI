@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app import auth, main
+from app import auth, db, main
 
 
 class LiveLabsDesktopSessionTests(unittest.TestCase):
@@ -39,11 +39,22 @@ class LiveLabsDesktopSessionTests(unittest.TestCase):
             home = self.client.get("/")
             self.assertEqual(home.status_code, 200)
             self.assertIn("HttpOnly", home.headers["set-cookie"])
+            self.assertIn("const workshopDesktopSession = true;", home.text)
             self.assertNotIn("set-cookie", self.client.get("/").headers)
             self.assertEqual(
                 self.client.get("/api/me").json(),
                 {"user": workshop_user, "spaces": [{"id": 7}]},
             )
+
+    def test_workshop_pool_checks_connections_before_reuse(self):
+        with (
+            patch.object(db, "_pool", None),
+            patch.object(db, "settings", self.settings),
+            patch.object(db, "build_database_url", return_value="postgresql://example.invalid/workshop"),
+            patch.object(db, "ConnectionPool") as pool,
+        ):
+            db.get_pool()
+            self.assertIs(pool.call_args.kwargs["check"], pool.check_connection)
 
     def test_workshop_requests_must_come_from_the_local_desktop(self):
         with patch.object(auth, "settings", self.settings):

@@ -111,6 +111,7 @@ async def index(request: Request):
         name="index.html",
         headers=headers,
         context={
+            "livelabs_desktop_session": settings.livelabs_desktop_session,
             "upload_max_mb": settings.max_upload_size_mb,
             "upload_max_files": settings.max_files_per_space,
             "upload_allowed_exts": settings.allowed_upload_extensions,

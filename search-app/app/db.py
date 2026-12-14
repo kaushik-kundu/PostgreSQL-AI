@@ -30,6 +30,7 @@ def get_pool() -> ConnectionPool:
             conninfo=dsn,
             min_size=settings.db_pool_min_size,
             max_size=settings.db_pool_max_size,
+            check=ConnectionPool.check_connection if settings.livelabs_desktop_session else None,
             kwargs={"autocommit": True, "connect_timeout": connect_timeout},
         )
         logger.info(
