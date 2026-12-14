@@ -1,0 +1,253 @@
+# Copyright © 2025, 2026 Oracle and/or its affiliates.
+# Licensed under the Universal Permissive License v 1.0 as shown at https://oss.oracle.com/licenses/upl/
+
+title: HOL2378 PostgreSQL workshop
+schemaVersion: 1.1.0
+
+variableGroups:
+  - title: PostgreSQL
+    variables:
+      - ${region}
+      - ${compartment_ocid}
+      - ${tenancy_ocid}
+      - ${psql_subnet_ocid}
+      - ${psql_nsg_ocids}
+      - ${psql_admin_vault_ocid}
+      - ${psql_admin_key_ocid}
+      - ${psql_admin}
+      - ${psql_version}
+      - ${inst_count}
+      - ${num_ocpu}
+      - ${psql_shape_name}
+      - ${psql_iops}
+      - ${create_psql_configuration}
+      - ${psql_configuration_ocid}
+      - ${psql_config_display_name}
+      - ${psql_config_is_flexible}
+      - ${psql_config_compatible_shapes}
+      - ${psql_config_description}
+      - ${psql_config_overrides}
+
+  - title: App VM
+    variables:
+      - ${app_create_vm}
+      - ${app_image_ocid}
+      - ${app_subnet_ocid}
+      - ${app_nsg_ocids}
+      - ${app_genai_model_id}
+      - ${app_use_test_admin_login}
+      - ${app_show_advanced}
+
+  - title: Dedicated PostgreSQL app login
+    visible:
+      and:
+        - ${app_create_vm}
+        - not:
+            - ${app_use_test_admin_login}
+    variables:
+      - ${app_db_username}
+      - ${app_db_secret_ocid}
+      - ${app_db_name}
+      - ${app_db_secret_version}
+      - ${app_db_secret_compartment_ocid}
+
+  - title: Advanced app VM settings
+    visible:
+      and:
+        - ${app_create_vm}
+        - ${app_show_advanced}
+    variables:
+      - ${app_create_genai_policy}
+      - ${app_genai_compartment_ocid}
+      - ${app_dynamic_group_ocid}
+      - ${app_managed_group_tag_key}
+      - ${app_availability_domain}
+      - ${app_ssh_public_key}
+      - ${app_shape}
+      - ${app_ocpus}
+      - ${app_memory_in_gbs}
+      - ${app_assign_public_ip}
+      - ${app_novnc_public_origin}
+      - ${app_desktop_guide_url}
+
+variables:
+  region:
+    type: string
+    title: Region
+  compartment_ocid:
+    type: string
+    title: Deployment compartment OCID
+    required: true
+  tenancy_ocid:
+    type: string
+    title: Root tenancy OCID
+    description: Required for the app VM. Terraform uses it to discover the IAM home region.
+  psql_subnet_ocid:
+    type: string
+    title: PostgreSQL subnet OCID
+    required: true
+  psql_nsg_ocids:
+    type: array
+    title: PostgreSQL network security group OCIDs
+    items:
+      type: string
+  psql_admin_vault_ocid:
+    type: string
+    title: Vault OCID
+    required: true
+  psql_admin_key_ocid:
+    type: string
+    title: Vault encryption key OCID
+    required: true
+  psql_admin:
+    type: string
+    title: PostgreSQL administrator
+  psql_version:
+    type: integer
+    title: PostgreSQL version
+  inst_count:
+    type: integer
+    title: PostgreSQL instance count
+  num_ocpu:
+    type: number
+    title: PostgreSQL OCPUs
+  psql_shape_name:
+    type: string
+    title: PostgreSQL shape
+  psql_iops:
+    type: map
+    title: Storage IOPS by tier
+    valueType: psql_iops_value
+  create_psql_configuration:
+    type: boolean
+    title: Create a PostgreSQL configuration
+  psql_configuration_ocid:
+    type: string
+    title: Existing PostgreSQL configuration OCID
+  psql_config_display_name:
+    type: string
+    title: Configuration name
+  psql_config_is_flexible:
+    type: boolean
+    title: Use a flexible configuration
+  psql_config_compatible_shapes:
+    type: array
+    title: Compatible shapes
+    items:
+      type: string
+  psql_config_description:
+    type: string
+    title: Configuration description
+  psql_config_overrides:
+    type: map
+    title: PostgreSQL configuration overrides
+    valueType: psql_config_override_value
+  psql_iops_value:
+    type: number
+    visible: false
+  psql_config_override_value:
+    type: string
+    visible: false
+
+  app_create_vm:
+    type: boolean
+    title: Launch the app VM
+  app_image_ocid:
+    type: string
+    title: App image OCID
+    required: true
+    visible: ${app_create_vm}
+  app_subnet_ocid:
+    type: string
+    title: App subnet OCID
+    required: true
+    visible: ${app_create_vm}
+  app_nsg_ocids:
+    type: array
+    items:
+      type: string
+    title: App network security group OCIDs
+    visible: ${app_create_vm}
+  app_genai_model_id:
+    type: string
+    title: OCI GenAI model ID
+    description: Defaults to Grok 4.7. Override with a tested on-demand chat model for the deployment region.
+    default: xai.grok-4.7
+    required: true
+    visible: ${app_create_vm}
+  app_use_test_admin_login:
+    type: boolean
+    title: Connect the app as PostgreSQL administrator
+    description: >
+      Use the administrator account and Vault password for the dedicated PostgreSQL
+      DB System created by this stack. If unchecked, provide a pre-provisioned
+      application role and its Vault password secret.
+    visible: ${app_create_vm}
+  app_show_advanced:
+    type: boolean
+    title: Show advanced app VM settings
+    visible: ${app_create_vm}
+
+  app_db_username:
+    type: string
+    title: PostgreSQL application user
+    required: true
+  app_db_secret_ocid:
+    type: string
+    title: Vault secret OCID for the PostgreSQL application password
+    required: true
+  app_db_name:
+    type: string
+    title: PostgreSQL database name
+    description: Defaults to postgres.
+  app_db_secret_version:
+    type: integer
+    title: Vault secret version
+  app_db_secret_compartment_ocid:
+    type: string
+    title: PostgreSQL password secret compartment OCID
+    description: Defaults to the deployment compartment.
+
+  app_create_genai_policy:
+    type: boolean
+    title: Create the OCI GenAI Chat policy
+    default: true
+    description: Turn off only when an existing policy already grants this VM Chat access.
+  app_genai_compartment_ocid:
+    type: string
+    title: OCI GenAI request compartment OCID
+    description: Defaults to the deployment compartment.
+  app_dynamic_group_ocid:
+    type: string
+    title: Existing app dynamic group OCID
+    description: Leave blank for Terraform to create the group.
+  app_managed_group_tag_key:
+    type: string
+    title: Defined tag key for a Terraform-managed group
+    description: Optional Namespace.Key when other VMs share the compartment.
+  app_availability_domain:
+    type: string
+    title: App availability domain
+  app_ssh_public_key:
+    type: string
+    title: Administrator SSH public key
+  app_shape:
+    type: string
+    title: App VM shape
+  app_ocpus:
+    type: number
+    title: App VM OCPUs
+  app_memory_in_gbs:
+    type: number
+    title: App VM memory in GB
+  app_assign_public_ip:
+    type: boolean
+    title: Assign a public IP
+  app_novnc_public_origin:
+    type: string
+    title: Public noVNC origin
+    visible: ${app_assign_public_ip}
+  app_desktop_guide_url:
+    type: string
+    title: Optional workshop guide URL
+    description: Leave blank until the LiveLabs guide is ready.

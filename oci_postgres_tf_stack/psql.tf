@@ -10,12 +10,11 @@ resource "oci_psql_db_system" "psql_inst_1" {
   compartment_id = var.compartment_ocid
   config_id      = var.psql_configuration_ocid != "" ? var.psql_configuration_ocid : (length(oci_psql_configuration.psql_flex_config) > 0 ? oci_psql_configuration.psql_flex_config[0].id : null)
   db_version     = var.psql_version
-  #admin_username = var.psql_admin
-  #credentials =  random_string.psql_admin_password.result 
   credentials {
     password_details {
-      password_type = "PLAIN_TEXT"
-      password      = local.psql_admin_password
+      password_type  = "VAULT_SECRET"
+      secret_id      = oci_vault_secret.psql_admin.id
+      secret_version = local.psql_admin_secret_version
     }
     username = var.psql_admin
   }

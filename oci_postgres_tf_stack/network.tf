@@ -4,6 +4,6 @@
 # LiveLabs provisions and manages networking outside this attendee stack.
 # The DB System uses psql_subnet_ocid and optional psql_nsg_ocids directly.
 # Their compartment does not need to match the DB System's compartment.
-# LiveLabs must configure OCI-service-only egress and PostgreSQL TCP 5432
-# access from the separately managed Bastion private endpoint.
-# Bastion creation and session creation are outside this Terraform stack.
+# LiveLabs supplies the app subnet and NSGs, OCI API egress, noVNC ingress,
+# and PostgreSQL TCP 5432 access from the app VM. Administrators can use
+# a separately managed tunnel to test a private VM.

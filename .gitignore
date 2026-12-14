@@ -2,9 +2,8 @@
 .terraform/
 .terraform/*
 .terraform.lock.hcl
-terraform.tfstate
-terraform.tfstate.*
-*.tfstate.backup
+*.tfstate
+*.tfstate.*
 crash.log
 crash.*.log
 override.tf
@@ -19,6 +18,11 @@ override.tf.json
 *.plan
 .terraformrc
 terraform.rc
+
+# Local environment files
+.env
+.env.*
+!.env.example
 
 # Python artifacts
 __pycache__/

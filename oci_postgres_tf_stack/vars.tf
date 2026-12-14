@@ -13,8 +13,9 @@ variable "compartment_ocid" {
 
 variable "tenancy_ocid" {
   type        = string
-  description = "Tenancy OCID (used for AD discovery). If empty, compartment_ocid is used."
+  description = "Root tenancy OCID for IAM home-region and availability-domain discovery. Required for an app launch or IAM cleanup."
   default     = ""
+  nullable    = false
 }
 
 ## Network
@@ -40,11 +41,26 @@ variable "psql_nsg_ocids" {
 
 ## Credentials
 
-variable "psql_admin_password" {
+variable "psql_admin_vault_ocid" {
   type        = string
-  description = "Optional admin password. Leave empty to auto-generate a strong random password."
-  default     = ""
-  sensitive   = true
+  description = "OCID of the existing Vault for the new DB administrator secret."
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^ocid1[.]vault[.][^[:space:]]+$", var.psql_admin_vault_ocid))
+    error_message = "Provide the OCID of the existing Vault."
+  }
+}
+
+variable "psql_admin_key_ocid" {
+  type        = string
+  description = "OCID of the existing Vault encryption key for the new DB administrator secret."
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^ocid1[.]key[.][^[:space:]]+$", var.psql_admin_key_ocid))
+    error_message = "Provide the OCID of the existing Vault encryption key."
+  }
 }
 
 ## PostgreSQL
@@ -52,6 +68,8 @@ variable "psql_admin_password" {
 variable "psql_admin" {
   type        = string
   description = "Name of PostgreSQL admin username"
+  default     = "postgres"
+  nullable    = false
 }
 
 variable "psql_version" {
@@ -84,8 +102,6 @@ variable "psql_iops" {
     300 = 300000
   }
 }
-
-# variable "psql_passwd_type" { default = "PLAIN_TEXT" }
 
 ## OCI PostgreSQL Configuration (optional)
 

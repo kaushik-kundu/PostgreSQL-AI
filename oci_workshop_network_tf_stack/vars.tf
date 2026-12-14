@@ -13,7 +13,7 @@ variable "compartment_ocid" {
 
 variable "config_file_profile" {
   type        = string
-  description = "Local Terraform CLI OCI config profile, e.g. ospatraining006. Leave unset in Resource Manager to use its managed authentication."
+  description = "Local OCI CLI configuration profile name. Leave unset in Resource Manager to use its managed authentication."
   default     = null
 }
 

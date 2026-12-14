@@ -31,7 +31,7 @@ From this folder, create a local `terraform.tfvars`:
 ```hcl
 compartment_ocid     = "ocid1.compartment.oc1..REPLACE_WITH_TEST_NETWORK_COMPARTMENT"
 region               = "us-chicago-1"
-config_file_profile  = "ospatraining006"
+config_file_profile  = "REPLACE_WITH_OCI_CLI_PROFILE"
 vcn_cidr             = "10.10.0.0/16"
 private_subnet_cidr  = "10.10.1.0/24"
 ```
