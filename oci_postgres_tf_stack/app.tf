@@ -44,6 +44,7 @@ locals {
     MODEL_CACHE_DIR            = "/var/lib/searchapp/models"
     HF_HOME                    = "/var/lib/searchapp/models"
     HF_HUB_OFFLINE             = "1"
+    OCR_PDF                    = "false"
     ENABLE_IMAGE_STORAGE       = "false"
     ENABLE_IMAGE_CAPTIONING    = "false"
   }

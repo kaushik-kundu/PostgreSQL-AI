@@ -41,7 +41,7 @@ dependencies = [
 [project.optional-dependencies]
 # Optional LLM providers
 openai = ["openai>=1.60.0"]
-pdf = ["pymupdf>=1.24.0", "pdfplumber>=0.11.0"]
+pdf = ["pdfplumber>=0.11.0"]
 image = [
   "open-clip-torch>=2.24.0",
   "torch>=2.2.0",

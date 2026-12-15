@@ -128,7 +128,7 @@ export UV_PYTHON_INSTALL_DIR=/opt/searchapp-python
 .venv/bin/python --version
 ```
 
-Expect Python 3.14.6. This leaves the OS Python in place and installs the text/PDF dependencies for OCI GenAI. Allow stateful TCP 5432 ingress to PostgreSQL from the app VM's private IP (/32), and check app-side egress to the DB if it is restricted. This rule fixed the database connection timeout in the smoke test. Keep PostgreSQL on its private endpoint.
+Expect Python 3.14.6. This leaves the OS Python in place and installs pypdf and the pdfplumber fallback. The locked sync removes PyMuPDF if it was installed in this app environment by an earlier build. Allow stateful TCP 5432 ingress to PostgreSQL from the app VM's private IP (/32), and check app-side egress to the DB if it is restricted. This rule fixed the database connection timeout in the smoke test. Keep PostgreSQL on its private endpoint.
 
 #### 1. Create and populate the VM environment file
 
@@ -308,6 +308,31 @@ curl -fsS --max-time 5 http://127.0.0.1:8000/api/ready
 - **noVNC is unreachable.** Check that the tunnel targets the replacement VM and that Websockify is listening on TCP `6080`.
 - **VNC authentication fails.** Check `resetvncpwd.service`. On one candidate, `216/GROUP` prevented the reset from running. The corrected unit runs as `oracle` using that account's primary group. Verify the reset without printing the password.
 - **The app page won’t connect.** If `searchapp.service` logs PostgreSQL pool timeouts, check TCP `5432` from the app VM to the DB System before changing app settings. If the launcher logs a Vault error, check the scoped IAM grant and the VM's path to OCI authentication and Secrets. Keep TCP `8000` bound to loopback.
+
+##### Smoke test before capturing the image
+
+Update the image-source checkout to the intended revision and run the locked sync from **Before setup**. Verify the app interpreter has both PDF readers and neither PyMuPDF import name. This check uses the same service account as the app.
+
+```bash
+APP_DIR=/home/opc/PostgreSQL-AI/search-app
+sudo -u searchapp "$APP_DIR/.venv/bin/python" -c '
+from importlib.util import find_spec
+import pdfplumber
+import pypdf
+assert find_spec("fitz") is None and find_spec("pymupdf") is None
+print(f"pypdf {pypdf.__version__}, pdfplumber {pdfplumber.__version__}")
+'
+sudo systemctl restart searchapp.service
+curl -fsS --retry 20 --retry-connrefused --retry-delay 3 http://127.0.0.1:8000/api/ready
+```
+
+1. Expect `"ready":true`. Open the app in a fresh private Firefox window inside noVNC. Use an empty workspace so previously indexed chunks cannot satisfy the test.
+2. Upload *US Medicare And You 2027.pdf* and *US Tax Guide 2025.pdf* from **Home → Workshop Files**. Verify both return search matches with readable text.
+3. Enable **AI** and ask **“When is Medicare Open Enrollment, and what changes can I make during that period? Cite the handbook section.”** Verify the October 15–December 7 dates in the referenced handbook. Open the reference and verify that it serves the original PDF.
+4. In a workspace containing the tax guide, ask **“According to the tax guide, what are the federal income tax filing statuses?”** Open the reference and verify the answer against the guide.
+5. Run the cleanup only after the smoke test passes. After capture, launch a fresh VM from the new image, repeat the dependency, upload, and citation checks, and rerun the installed-package inventory for CorpArch.
+
+The workshop uses text-layer PDFs. Its VM configuration disables PDF OCR. For local scanned-PDF testing, use the `pdf` extra, Tesseract, and `OCR_PDF=true`.
 
 ##### Clean and capture the image
 

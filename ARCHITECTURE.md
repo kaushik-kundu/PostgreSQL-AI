@@ -36,7 +36,7 @@ This document provides a full, in-depth view of the system architecture, focusin
    - If `STORAGE_BACKEND=oci|both`, file is mirrored to Object Storage and object identifiers (provider/bucket/object name) are saved in metadata; downloads/thumbnails are served by SDK-backed endpoints.
 
 2) **Text Extraction** (`text_utils.py`)
-   - PDF: PyMuPDF → pypdf → pdfplumber fallback.
+   - PDF: pypdf with a pdfplumber fallback and optional Tesseract OCR.
    - DOCX/DOC: python-docx and system tools (textutil/antiword/strings fallback).
    - TXT/MD/HTML/XML/JSON/CSV/PPTX/XLSX: dedicated extractors.
    - Normalization preserves paragraph boundaries and removes common headers/footers.

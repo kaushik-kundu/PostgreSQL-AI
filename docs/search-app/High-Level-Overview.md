@@ -19,7 +19,7 @@ Repo structure and roles
 
 - search-app/: Application stack
 
-  - pyproject.toml: Python 3.14.6 exactly, with FastAPI, uvicorn, psycopg3 + pool, sentence-transformers, OCI SDK, Jinja2, CPU-only PyTorch, and optional extras (pymupdf, pdfplumber). Deployments use the exact interpreter pinned in `.python-version`. Entrypoint script: searchapp -> app.main:main.
+  - pyproject.toml: Python 3.14.6 exactly, with FastAPI, uvicorn, psycopg3 + pool, sentence-transformers, OCI SDK, Jinja2, CPU-only PyTorch, and optional extras (including pdfplumber). Deployments use the exact interpreter pinned in `.python-version`. Entrypoint script: searchapp -> app.main:main.
 
   - run.sh: OS dispatcher and idempotent runner. Linux retains its exact pinned systemd path. Apple Silicon macOS 14+ reuses an existing compatible Ollama and installs the checksum-pinned home-local fallback only when none exists. Both preload only an installed-but-unloaded model and sync the committed lock.
 
@@ -68,8 +68,8 @@ Repo structure and roles
 
   - app/text_utils.py: Extraction and chunking
 
-    - Robust text extraction for PDF (prefers PyMuPDF when enabled, otherwise pypdf; pdfplumber fallback for sparse outputs), HTML/XML via BeautifulSoup, TXT, DOCX, CSV, JSON, MD.
-    - Normalization keeping paragraph boundaries, hyphenation fixes, heading boundary detection, header/footer removal.
+    - Robust text extraction for PDF (pypdf with a pdfplumber fallback for sparse output and optional Tesseract OCR), HTML/XML via BeautifulSoup, TXT, DOCX, CSV, JSON, MD.
+    - Normalization keeping paragraph boundaries, hyphenation fixes, and heading boundary detection.
     - Recursive chunking with fallback separators and configurable chunk_size/overlap (defaults 2500/250).
 
   - app/embeddings.py: Sentence-Transformers model loading with cached directory; supports offline fallback; normalized embeddings; batch encoding.

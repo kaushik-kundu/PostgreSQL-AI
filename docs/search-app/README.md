@@ -81,7 +81,7 @@ flowchart TD
    - Files are saved locally and optionally mirrored to OCI Object Storage.
 
 2) **Extraction** (`text_utils.py`)
-   - **PDF**: PyMuPDF → pypdf → pdfplumber fallback (tables supported).
+   - **PDF**: pypdf with a pdfplumber fallback for sparse text and tables.
    - **DOCX/DOC**: python-docx with system fallbacks (textutil/antiword/strings).
    - **TXT/MD**: plain text normalization.
    - **HTML/XML**: BeautifulSoup extraction with cleanup.
@@ -351,7 +351,7 @@ curl -u admin:letmein -sS -X POST http://0.0.0.0:8000/api/search \
 - Defaults: chunk_size=1000 and chunk_overlap=150 (tune through the environment for future ingests).
 - The order of separators ensures we prefer paragraph and sentence boundaries before falling back to word and character splits.
 - `sentence_pack` strategy packs paragraph → sentences → chunk windows, with recursive fallback for long sentences.
-- Supports PDF, HTML, TXT, and DOCX extraction. For PDFs, you can set USE_PYMUPDF=true to prefer higher-quality extraction.
+- Supports PDF, HTML, TXT, and DOCX extraction. For scanned PDFs, enable `OCR_PDF` with the `pdf` extra and Tesseract installed.
 
 ## Scaling to 10M vectors
 
@@ -418,7 +418,7 @@ WantedBy=multi-user.target
   - Default is DB_SSLMODE=require. Adjust as needed for your environment.
 
 - PDF extraction quality:
-  - Set USE_PYMUPDF=true to prefer PyMuPDF if installed (also enable the optional `pdf` dependency group).
+  - Install the `pdf` extra for the pdfplumber fallback. Scanned PDFs also need Tesseract and `OCR_PDF=true`.
 - Image cards missing:
   - Confirm `/api/image-assets/{image_id}/thumbnail` returns 200.
   - Ensure you are logged in (session cookie required for image assets).

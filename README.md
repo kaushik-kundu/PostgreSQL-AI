@@ -221,7 +221,7 @@ locked Python package.
 
 ## Troubleshooting
 - DB connectivity: verify `.env` values; `DB_SSLMODE` default is `require`
-- PDF extraction quality: set `USE_PYMUPDF=true` and ensure pdf extras are installed (`uv sync --locked --extra pdf`)
+- PDF extraction uses pypdf with an optional pdfplumber fallback. For scanned PDFs, install the `pdf` extra and Tesseract, then enable `OCR_PDF`.
 - Local model: `systemctl status ollama`, `journalctl -u ollama`, and `python scripts/verify_ollama.py --smoke`
 - Uploads to OCI: verify `STORAGE_BACKEND` and `OCI_OS_BUCKET_NAME`; ensure OCI credentials are available
 - Authentication: Basic Auth protects `/` and `/api`

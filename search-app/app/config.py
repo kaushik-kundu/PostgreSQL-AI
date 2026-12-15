@@ -93,7 +93,6 @@ class Settings:
         "ALLOWED_UPLOAD_EXTENSIONS",
         ".pdf,.docx,.doc,.txt,.html,.htm,.md,.csv,.json,.xml,.pptx,.xlsx,.xls,.png,.jpg,.jpeg,.gif,.webp,.bmp",
     )
-    use_pymupdf: bool = _get_bool("USE_PYMUPDF", False)
     # Upload lifecycle
     delete_uploaded_after_ingest: bool = _get_bool("DELETE_UPLOADED_FILES", False)
 

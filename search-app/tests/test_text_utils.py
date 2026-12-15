@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import unittest
+from importlib.util import find_spec
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -21,7 +24,6 @@ class _Page:
 class PdfOcrFallbackTests(unittest.TestCase):
     def _settings(self):
         return SimpleNamespace(
-            use_pymupdf=False,
             ocr_pdf_enabled=True,
             pdf_ocr_fallback_min_chars=200,
         )
@@ -43,6 +45,26 @@ class PdfOcrFallbackTests(unittest.TestCase):
             result = text_utils.extract_text_from_pdf("scan.pdf")
         self.assertIn("Scanned page content", result)
         ocr.assert_called_once_with("scan.pdf")
+
+
+    @unittest.skipUnless(find_spec("pdfplumber"), "requires the optional pdf extra")
+    def test_pdf_ocr_renders_page_for_ocr(self):
+        from PIL import Image
+
+        def check_rendered_page(image_path):
+            with Image.open(image_path) as page:
+                self.assertEqual(page.format, "PNG")
+                self.assertEqual(page.size, (144, 144))
+            return "Scanned page content"
+
+        with TemporaryDirectory() as temp_dir:
+            pdf_path = Path(temp_dir) / "scan.pdf"
+            with Image.new("RGB", (72, 72), "white") as source_page:
+                source_page.save(pdf_path, resolution=72)
+            with patch("app.vision_embeddings.ocr_image_text", side_effect=check_rendered_page) as ocr:
+                self.assertEqual(text_utils._ocr_pdf_pages(str(pdf_path)), "Scanned page content")
+            image_path = Path(ocr.call_args.args[0])
+            self.assertFalse(image_path.exists())
 
 
 if __name__ == "__main__":

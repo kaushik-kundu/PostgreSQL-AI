@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from typing import List, Tuple, Iterable
 import csv
 import json
-from tempfile import NamedTemporaryFile
+from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from bs4 import BeautifulSoup
 import xml.etree.ElementTree as ET
@@ -49,7 +50,6 @@ PARA_SPLIT_RE = re.compile(r"(?:\r?\n){2,}")
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 UPPER_HEADING_RE = re.compile(r"^[A-Z0-9][A-Z0-9 \-:]{2,}$")
 NUMBERED_HEADING_RE = re.compile(r"^(?:[IVXLCDM]+\.|\d+(?:\.\d+)*\.|[A-Z]\.)\s+.+")
-PAGE_FOOTER_RE = re.compile(r"^\s*page\s+\d+(?:\s+of\s+\d+)?\s*$", re.I)
 
 
 @dataclass
@@ -104,41 +104,6 @@ def _insert_heading_boundaries(text: str) -> str:
         else:
             out_lines.append(ln)
     return "\n".join(out_lines)
-
-
-def _remove_common_headers_footers(pages: List[str]) -> List[str]:
-    """Heuristic removal of repeating headers/footers across pages."""
-    if not pages or len(pages) < 3:
-        return pages
-    # Collect first and last non-empty lines per page
-    first_lines: List[str] = []
-    last_lines: List[str] = []
-    for p in pages:
-        ls = [l.strip() for l in p.split("\n") if l.strip()]
-        if not ls:
-            first_lines.append("")
-            last_lines.append("")
-            continue
-        first_lines.append(ls[0])
-        last_lines.append(ls[-1])
-    def most_common(cand: List[str]) -> str:
-        from collections import Counter
-        c = Counter([x for x in cand if x])
-        return c.most_common(1)[0][0] if c else ""
-    first_common = most_common(first_lines)
-    last_common = most_common(last_lines)
-    cleaned_pages: List[str] = []
-    for p in pages:
-        ls = p.split("\n")
-        if first_common:
-            ls = ls[1:] if ls and ls[0].strip() == first_common else ls
-        if last_common:
-            if ls and ls[-1].strip() == last_common:
-                ls = ls[:-1]
-        # Remove generic page footers like "Page X of Y"
-        ls = [l for l in ls if not PAGE_FOOTER_RE.match(l.strip())]
-        cleaned_pages.append("\n".join(ls))
-    return cleaned_pages
 
 
 def read_text_from_file(path: str) -> Tuple[str, str]:
@@ -222,34 +187,7 @@ def read_text_from_file(path: str) -> Tuple[str, str]:
 
 
 def extract_text_from_pdf(path: str) -> str:
-    """Robust PDF extraction.
-    Order of preference:
-      1) PyMuPDF (if enabled): page.get_text("text"); remove common headers/footers; hyphenation fix; preserve paragraphs
-      2) pypdf: page.extract_text(); hyphenation fix; preserve paragraphs
-      3) pdfplumber fallback for table/figure-heavy PDFs when pypdf output is sparse
-    """
-    text_pymupdf = ""
-    # Optional: use PyMuPDF if enabled and available for better extraction
-    if getattr(settings, "use_pymupdf", False):
-        try:
-            import fitz  # PyMuPDF
-            pages_raw: List[str] = []
-            with fitz.open(path) as doc:
-                for page in doc:
-                    # Use textual extraction; "text" preserves reading order better than "blocks" in many docs
-                    t = page.get_text("text") or ""
-                    pages_raw.append(t)
-            # Remove common headers/footers
-            pages_clean = _remove_common_headers_footers(pages_raw)
-            text_pymupdf = "\n\n".join(pages_clean)
-            text_pymupdf = _fix_hyphenation(text_pymupdf)
-            text_pymupdf = _normalize_whitespace_preserve_paragraphs(text_pymupdf)
-            # Insert heading boundaries to help chunking
-            text_pymupdf = _insert_heading_boundaries(text_pymupdf)
-        except Exception:
-            # Fall back to other extractors if PyMuPDF is not available or fails
-            text_pymupdf = ""
-
+    """Extract PDF text with pypdf, with pdfplumber and optional OCR fallbacks."""
     # pypdf extraction
     reader = PdfReader(path)
     texts_pypdf: List[str] = []
@@ -295,7 +233,7 @@ def extract_text_from_pdf(path: str) -> str:
             text_plumb = ""
 
     # Choose best non-OCR text result
-    candidates = [t for t in [text_pymupdf, text_plumb, text_pypdf] if t and t.strip()]
+    candidates = [t for t in [text_plumb, text_pypdf] if t and t.strip()]
     best_text = max(candidates, key=lambda t: len(t.strip()), default="")
 
     # OCR is a fallback for scanned/sparse PDFs. Appending OCR to already-good
@@ -319,42 +257,30 @@ def extract_text_from_pdf(path: str) -> str:
 
 
 def _ocr_pdf_pages(path: str) -> str:
-    """OCR PDF pages by rasterizing with PyMuPDF and running OCR per page."""
+    """Render scanned PDF pages with pdfplumber and run OCR on each image."""
     try:
-        import fitz  # PyMuPDF
-    except Exception as exc:
-        logger.warning("PyMuPDF not available for PDF OCR: %s", exc)
-        return ""
-    try:
+        import pdfplumber
         from .vision_embeddings import ocr_image_text, OcrUnavailable
-    except Exception as exc:
-        logger.warning("OCR pipeline unavailable: %s", exc)
+    except ImportError as exc:
+        logger.warning("PDF OCR pipeline unavailable: %s", exc)
         return ""
+
     texts: List[str] = []
-    with fitz.open(path) as doc:
-        for page_num, page in enumerate(doc, start=1):
+    with pdfplumber.open(path) as pdf, TemporaryDirectory(prefix="searchapp-pdf-ocr-") as temp_dir:
+        image_path = Path(temp_dir) / "page.png"
+        for page in pdf.pages:
             try:
-                mat = fitz.Matrix(2, 2)
-                pix = page.get_pixmap(matrix=mat)
-                with NamedTemporaryFile(delete=False, suffix=f"_p{page_num}.png") as tmp:
-                    pix.save(tmp.name)
-                    tmp_path = tmp.name
-                try:
-                    text = ocr_image_text(tmp_path)
-                    if text:
-                        texts.append(text)
-                finally:
-                    try:
-                        os.remove(tmp_path)
-                    except OSError:
-                        pass
+                with page.to_image(resolution=144).original as image:
+                    image.save(image_path)
+                text = ocr_image_text(str(image_path))
+                if text:
+                    texts.append(text)
             except OcrUnavailable as exc:
-                logger.warning("OCR unavailable for PDF page %s: %s", page_num, exc)
+                logger.warning("OCR unavailable for PDF page %s: %s", page.page_number, exc)
                 break
             except Exception as exc:
-                logger.warning("Failed OCR on PDF page %s: %s", page_num, exc)
-                continue
-    return "\n\n".join([t for t in texts if t and t.strip()])
+                logger.warning("Failed OCR on PDF page %s: %s", page.page_number, exc)
+    return "\n\n".join(texts)
 
 
 def _ocr_text_from_image_bytes(image_bytes: bytes, *, suffix: str = ".png") -> str:
